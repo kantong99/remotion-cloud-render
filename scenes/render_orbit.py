@@ -38,7 +38,7 @@ scene.render.image_settings.file_format = "FFMPEG"
 scene.render.ffmpeg.format = "MPEG4"
 scene.render.ffmpeg.codec = "H264"
 scene.render.ffmpeg.constant_rate_factor = "HIGH"
-scene.render.ffmpeg.ffmpeg_preset = "MEDIUM"
+scene.render.ffmpeg.ffmpeg_preset = "GOOD"  # Blender 5 enum: BEST / GOOD / REALTIME
 scene.render.filepath = os.path.join(OUT_DIR, "orbit_glossy_4k.mp4")
 
 # World: dark background
