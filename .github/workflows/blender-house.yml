@@ -1,0 +1,36 @@
+name: Blender House Timelapse
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scenes/house_timelapse.py"
+      - ".github/workflows/blender-house.yml"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blender and ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg
+          blender --version
+
+      - name: Render house timelapse
+        run: blender -b -P scenes/house_timelapse.py -- renders
+
+      - name: Verify MP4
+        run: |
+          test -s renders/house_timelapse_1080p.mp4
+          ffprobe -v error -show_entries stream=width,height,codec_name,r_frame_rate,nb_frames -of default=nw=1 renders/house_timelapse_1080p.mp4
+
+      - name: Upload renders
+        uses: actions/upload-artifact@v4
+        with:
+          name: house-timelapse
+          path: renders/
+          if-no-files-found: error
