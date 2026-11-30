@@ -31,6 +31,9 @@ scene.render.fps = FPS
 scene.frame_start = 1
 scene.frame_end = N
 
+# Blender 5.x: video output needs media_type = VIDEO before the FFMPEG format
+if hasattr(scene.render.image_settings, "media_type"):
+    scene.render.image_settings.media_type = "VIDEO"
 scene.render.image_settings.file_format = "FFMPEG"
 scene.render.ffmpeg.format = "MPEG4"
 scene.render.ffmpeg.codec = "H264"
