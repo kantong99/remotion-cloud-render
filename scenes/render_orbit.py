@@ -19,10 +19,12 @@ TAU = 2 * math.pi
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
-engines = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items]
-scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else "BLENDER_EEVEE"
-if hasattr(scene.eevee, "taa_render_samples"):
-    scene.eevee.taa_render_samples = 32
+# Cycles on CPU: EEVEE needs an OpenGL/EGL context, which the headless
+# GitHub runner does not have (libEGL.so.1 missing, Blender aborts).
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = 24
+scene.cycles.use_denoising = True
 
 scene.render.resolution_x = 3840
 scene.render.resolution_y = 2160
