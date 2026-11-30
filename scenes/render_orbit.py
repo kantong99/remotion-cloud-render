@@ -91,6 +91,10 @@ orbiters = []
 for i in range(8):
     orbiters.append(add_sphere(f"orbit_{i}", 0.36, palette[i % 4], rough=0.15))
 
+# Constant-speed motion: new keyframes use LINEAR (works on Blender 4.x and 5.x,
+# unlike editing action.fcurves, which Blender 5 changed)
+bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR"
+
 for f in range(1, N + 1):
     t = (f - 1) / N
     scene.frame_set(f)
@@ -98,13 +102,6 @@ for f in range(1, N + 1):
         th = TAU * t + i * TAU / len(orbiters)
         obj.location = (1.9 * math.cos(th), 0.45 * math.sin(2 * th), 1.9 * math.sin(th))
         obj.keyframe_insert(data_path="location", frame=f)
-
-# Linear interpolation so motion is constant speed
-for obj in orbiters:
-    if obj.animation_data and obj.animation_data.action:
-        for fc in obj.animation_data.action.fcurves:
-            for kp in fc.keyframe_points:
-                kp.interpolation = "LINEAR"
 
 bpy.ops.render.render(animation=True)
 print("DONE", scene.render.filepath, flush=True)
