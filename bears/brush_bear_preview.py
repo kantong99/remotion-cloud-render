@@ -23,7 +23,7 @@ scene = bpy.context.scene
 
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.samples = 16
+scene.cycles.samples = 48  # higher quality: less noise in shadows and foam
 scene.cycles.use_denoising = True
 
 scene.render.resolution_x = 1080

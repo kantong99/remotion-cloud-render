@@ -23,10 +23,13 @@ jobs:
       - name: Render 5 s preview
         run: blender -b -P bears/brush_bear_preview.py -- out
 
-      - name: Verify MP4
+      - name: Add melody and verify
         run: |
-          test -s out/bear_brush_preview_1080x1920.mp4
-          ffprobe -v error -show_entries stream=width,height,codec_name,r_frame_rate,nb_frames,duration -of default=nw=1 out/bear_brush_preview_1080x1920.mp4
+          python3 bears/make_melody.py out/melody.wav
+          ffmpeg -y -loglevel error -i out/bear_brush_preview_1080x1920.mp4 -i out/melody.wav \
+            -map 0:v -map 1:a -c:v copy -c:a aac -b:a 160k -shortest out/bear_brush_preview_1080x1920_music.mp4
+          test -s out/bear_brush_preview_1080x1920_music.mp4
+          ffprobe -v error -show_entries stream=codec_type,width,height,duration -of default=nw=1 out/bear_brush_preview_1080x1920_music.mp4
 
       - uses: actions/upload-artifact@v4
         with:
