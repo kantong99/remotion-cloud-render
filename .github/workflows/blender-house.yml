@@ -1,16 +1,48 @@
-name: Blender House Timelapse
+name: Blender House Timelapse 4K
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview = 5 s, full = 20 s"
+        type: choice
+        options: [preview, full]
+        default: preview
   push:
     paths:
-      - "scenes/house_timelapse.py"
+      - "houses/**"
       - ".github/workflows/blender-house.yml"
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          MODE: ${{ github.event.inputs.mode || 'preview' }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, math, os
+          mode = os.environ["MODE"]
+          total, shards = (150, 3) if mode == "preview" else (600, 10)
+          size = math.ceil(total / shards)
+          items = []
+          for i in range(shards):
+              s, e = i * size + 1, min((i + 1) * size, total)
+              if s <= total:
+                  items.append({"mode": mode, "total": total, "start": s, "end": e})
+          print("matrix=" + json.dumps(items))
+          PY
+
   render:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -20,17 +52,50 @@ jobs:
           sudo apt-get install -y blender ffmpeg
           blender --version
 
-      - name: Render house timelapse
-        run: blender -b -P scenes/house_timelapse.py -- renders
+      - name: Render shard
+        env:
+          TOTAL_FRAMES: ${{ matrix.total }}
+          FRAME_START: ${{ matrix.start }}
+          FRAME_END: ${{ matrix.end }}
+          SEG_NAME: house_${{ matrix.mode }}
+        run: blender -b -P houses/house_timelapse.py -- segs
 
-      - name: Verify MP4
+      - name: Verify shard
         run: |
-          test -s renders/house_timelapse_1080p.mp4
-          ffprobe -v error -show_entries stream=width,height,codec_name,r_frame_rate,nb_frames -of default=nw=1 renders/house_timelapse_1080p.mp4
+          ls -lh segs/
+          test -s segs/house_${{ matrix.mode }}_$(printf %04d ${{ matrix.start }})_$(printf %04d ${{ matrix.end }}).mp4
 
-      - name: Upload renders
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: house-timelapse
-          path: renders/
+          name: seg-${{ matrix.mode }}-${{ matrix.start }}
+          path: segs/
+          if-no-files-found: error
+
+  join:
+    needs: render
+    runs-on: ubuntu-latest
+    env:
+      MODE: ${{ github.event.inputs.mode || 'preview' }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: seg-${{ github.event.inputs.mode || 'preview' }}-*
+          path: parts
+          merge-multiple: true
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Concatenate shards into one MP4
+        run: |
+          ls parts/house_${MODE}_*.mp4 | sort | sed "s#^#file '#; s#\$#'#" > list.txt
+          cat list.txt
+          mkdir -p out
+          ffmpeg -y -loglevel error -f concat -safe 0 -i list.txt -c copy out/house_timelapse_${MODE}_4k.mp4
+          ffprobe -v error -show_entries stream=width,height,codec_name,r_frame_rate,nb_frames,duration -of default=nw=1 out/house_timelapse_${MODE}_4k.mp4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: house-timelapse-${{ env.MODE }}-4k
+          path: out/
           if-no-files-found: error
