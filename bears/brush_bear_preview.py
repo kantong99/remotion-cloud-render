@@ -9,6 +9,7 @@ import random
 import sys
 
 import bpy
+from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT_DIR = argv[0] if argv else "out"
@@ -100,6 +101,28 @@ def cylinder(name, loc, radius, depth, mat, rot=(0, 0, 0)):
     return obj
 
 
+def aim(obj, a, b, frame=None):
+    """Stretch a unit-length cylinder (along Z) from point a to point b; keyframe it if frame is given."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    obj.rotation_mode = "QUATERNION"
+    obj.location = (a + b) / 2
+    obj.rotation_quaternion = d.to_track_quat("Z", "Y")
+    obj.scale = (obj.scale.x, obj.scale.y, d.length)
+    if frame is not None:
+        for path in ("location", "rotation_quaternion", "scale"):
+            obj.keyframe_insert(data_path=path, frame=frame)
+
+
+def limb(name, a, b, radius, mat):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=radius, depth=1, location=(0, 0, 0))
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.data.materials.append(mat)
+    aim(obj, a, b)
+    return obj
+
+
 # ---- Bed, blanket, pillow ----------------------------------------------------
 cube("bed", (0, 0, -0.9), (3.4, 2.2, 0.5), BED)
 cube("blanket", (0.0, 0.1, -0.35), (3.5, 2.3, 0.35), BLANKET)
@@ -129,23 +152,34 @@ for f, rx in [(1, 0.0), (14, 0.0), (32, -0.45), (48, -0.45), (62, 0.0), (120, 0.
     pivot.rotation_euler = (rx, 0, 0)
     pivot.keyframe_insert(data_path="rotation_euler", frame=f)
 
-# ---- Toothbrush and paw ------------------------------------------------------
-brush = cube("brush", (2.4, -0.9, 1.4), (0.09, 0.09, 0.9), MINT)
-paw = sphere("paw", (2.4, -0.9, 1.4), 0.17, FUR)
+# ---- Legs (sitting, feet forward) and left arm resting on the blanket -------
+for side in (-1, 1):
+    limb(f"leg_{side}", (0.4 * side, -0.2, 0.2), (0.42 * side, -0.85, 0.05), 0.2, FUR)
+    foot = sphere(f"foot_{side}", (0.42 * side, -0.92, 0.04), 0.2, FUR, scale=(1.0, 1.4, 0.6))
+limb("arm_left", (-0.55, -0.2, 1.2), (-0.95, -0.55, 0.4), 0.13, FUR)
+sphere("paw_left", (-0.95, -0.55, 0.36), 0.16, FUR)
+
+# ---- Toothbrush and right arm (arm follows the paw each frame) ----------------
+brush = cube("brush", (1.2, -0.9, 1.2), (0.09, 0.09, 0.9), MINT)
+paw = sphere("paw", (1.2, -0.9, 1.2), 0.17, FUR)
+arm_r = limb("arm_right", (0.55, -0.2, 1.2), (1.2, -0.9, 1.2), 0.13, FUR)
+SHOULDER_R = (0.55, -0.2, 1.2)
 
 for f in range(1, N + 1):
     if f < 20:
-        loc = (2.4, -0.9, 1.4)
+        loc = (1.2, -0.9, 1.2)
     elif f < 55:
         k = (f - 20) / 35
-        loc = (2.4 + (0.35 - 2.4) * k, -0.9 + (-0.6 + 0.9) * k, 1.4 + (1.9 - 1.4) * k)
+        loc = (1.2 + (0.35 - 1.2) * k, -0.9 + (-0.6 + 0.9) * k, 1.2 + (1.9 - 1.2) * k)
     else:
         s = math.sin(2 * math.pi * (f - 55) / 24)
         loc = (0.35 + 0.12 * s, -0.6, 1.9 + 0.03 * abs(s))
+    key = f % 2 == 1 or f == N
     for obj in (brush, paw):
         obj.location = loc
-        if f % 2 == 1 or f == N:
+        if key:
             obj.keyframe_insert(data_path="location", frame=f)
+    aim(arm_r, SHOULDER_R, loc, frame=f if key else None)
 
 # ---- Foam bubbles rising from the mouth ------------------------------------
 rng = random.Random(7)
