@@ -33,7 +33,7 @@ jobs:
               s, e = i * size + 1, min((i + 1) * size, total)
               if s <= total:
                   items.append({"mode": mode, "total": total, "start": s, "end": e})
-          print("matrix=" + json.dumps(items))
+          print("matrix=" + json.dumps({"include": items}))
           PY
 
   render:
