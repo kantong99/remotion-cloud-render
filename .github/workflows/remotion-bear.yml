@@ -1,0 +1,45 @@
+name: Remotion Bear Motion Graphic
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "src/bear-*.jsx"
+      - "src/bear-motion.jsx"
+      - ".github/workflows/remotion-bear.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Prepare Remotion browser
+        run: npx remotion browser ensure
+
+      - name: Render BearMotion 1080x1920
+        run: |
+          mkdir -p out
+          npx remotion render src/bear-index.jsx BearMotion out/bear_motion_1080x1920.mp4 --codec=h264 --crf=18 --pixel-format=yuv420p --concurrency=2
+
+      - name: Verify MP4
+        run: |
+          test -s out/bear_motion_1080x1920.mp4
+          ffprobe -v error -show_entries stream=width,height,codec_name,r_frame_rate,nb_frames,duration -of default=nw=1 out/bear_motion_1080x1920.mp4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bear-motion-1080x1920
+          path: out/
+          if-no-files-found: error
