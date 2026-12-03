@@ -31,18 +31,18 @@ jobs:
       - name: Prepare Remotion browser
         run: npx remotion browser ensure
 
-      - name: Render CatSticker 1080x1080
+      - name: Render CatSticker 4K
         run: |
           mkdir -p out
-          npx remotion render src/cat-index.jsx CatSticker out/cat_sticker_1080x1080.mp4 --codec=h264 --crf=18 --pixel-format=yuv420p --concurrency=2
+          npx remotion render src/cat-index.jsx CatSticker out/cat_sticker_2160x2160_4k.mp4 --codec=h264 --crf=18 --pixel-format=yuv420p --concurrency=2
 
       - name: Verify MP4
         run: |
-          test -s out/cat_sticker_1080x1080.mp4
-          ffprobe -v error -show_entries stream=width,height,codec_name,r_frame_rate,nb_frames,duration -of default=nw=1 out/cat_sticker_1080x1080.mp4
+          test -s out/cat_sticker_2160x2160_4k.mp4
+          ffprobe -v error -show_entries stream=width,height,codec_name,r_frame_rate,nb_frames,duration -of default=nw=1 out/cat_sticker_2160x2160_4k.mp4
 
       - uses: actions/upload-artifact@v4
         with:
-          name: cat-sticker-1080x1080
+          name: cat-sticker-4k
           path: out/
           if-no-files-found: error
